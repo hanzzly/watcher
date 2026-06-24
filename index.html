@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENTINEL // Threat Distribution Console</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+  :root{
+    --bg-0:#06090d;
+    --bg-1:#0b1118;
+    --panel:#0e151d;
+    --line:#1c2733;
+    --line-soft:#141d27;
+    --text:#cfe0ea;
+    --text-dim:#5f7486;
+    --amber:#ffb454;
+    --red:#ff5566;
+    --cyan:#3fd6c8;
+    --blue:#5b8cff;
+    --green:#5ee6a0;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg-0);
+    background-image:
+      radial-gradient(circle at 18% 0%, rgba(63,214,200,0.05), transparent 40%),
+      radial-gradient(circle at 85% 100%, rgba(255,85,102,0.05), transparent 45%);
+    color:var(--text);
+    font-family:'JetBrains Mono', monospace;
+    min-height:100vh;
+    padding:18px;
+  }
+
+  .label{
+    font-family:'Space Grotesk', sans-serif;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    font-size:11px;
+    color:var(--text-dim);
+  }
+
+  .topbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:14px;
+    margin-bottom:16px;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand-mark{
+    width:34px;height:34px;
+    border:1.5px solid var(--cyan);
+    border-radius:8px;
+    display:flex;align-items:center;justify-content:center;
+    position:relative;
+    color:var(--cyan);
+    font-weight:800;
+    font-family:'Space Grotesk',sans-serif;
+  }
+  .brand-mark::after{
+    content:'';
+    position:absolute;
+    inset:-5px;
+    border:1px solid rgba(63,214,200,0.25);
+    border-radius:11px;
+    animation:pulse-ring 2.4s ease-out infinite;
+  }
+  @keyframes pulse-ring{
+    0%{transform:scale(0.9);opacity:0.7;}
+    80%{transform:scale(1.25);opacity:0;}
+    100%{opacity:0;}
+  }
+  .brand-text h1{font-family:'Space Grotesk',sans-serif; font-size:17px; margin:0; font-weight:700; letter-spacing:0.02em;}
+  .brand-text span{font-size:10.5px; color:var(--text-dim); letter-spacing:0.12em;}
+
+  .stat-strip{display:flex; gap:10px; flex-wrap:wrap;}
+  .stat-chip{background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 14px; min-width:96px;}
+  .stat-chip .label{margin-bottom:3px;}
+  .stat-chip .val{font-size:18px; font-weight:700; font-family:'Space Grotesk',sans-serif;}
+  .stat-chip.events .val{color:var(--text);}
+  .stat-chip.client .val{color:var(--amber);}
+  .stat-chip.server .val{color:var(--red);}
+  .stat-chip.unique .val{color:var(--cyan);}
+
+  .mode-pill{
+    display:flex;align-items:center;gap:7px;
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:7px 13px 7px 10px;
+    background:var(--panel);
+    font-size:11px;
+    letter-spacing:0.1em;
+    color:var(--text-dim);
+  }
+  .mode-pill .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--green);
+    animation:dot-pulse 1.6s infinite;
+  }
+  @keyframes dot-pulse{
+    0%{box-shadow:0 0 0 0 rgba(94,230,160,0.55);}
+    70%{box-shadow:0 0 0 6px rgba(94,230,160,0);}
+    100%{box-shadow:0 0 0 0 rgba(94,230,160,0);}
+  }
+  .mode-pill.live{color:var(--green);border-color:rgba(94,230,160,0.3);}
+  .mode-pill.sim{color:var(--amber);border-color:rgba(255,180,84,0.3);}
+  .mode-pill.sim .dot{background:var(--amber);}
+
+  .grid{display:grid; grid-template-columns: 2.1fr 1fr; gap:14px;}
+  @media (max-width:900px){.grid{grid-template-columns:1fr;}}
+
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px 16px; position:relative;}
+  .panel-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;}
+  .panel-head .label{color:var(--text); font-size:11.5px;}
+  .panel-head .sub{font-size:10px; color:var(--text-dim);}
+
+  .map-wrap{
+    position:relative; border-radius:8px; overflow:hidden;
+    background: radial-gradient(circle at 50% 45%, rgba(63,214,200,0.05), transparent 60%), var(--bg-1);
+    border:1px solid var(--line-soft);
+  }
+  #worldmap{width:100%; height:auto; display:block;}
+  .land{fill:#16212c; stroke:#1f2e3b; stroke-width:0.4;}
+  .sensor-pt{fill:var(--cyan);}
+  .sensor-ring{fill:none; stroke:var(--cyan); stroke-width:1; opacity:0.6; transform-origin:center;}
+  .source-pt{fill:var(--red);}
+  .attack-line{fill:none; stroke:url(#lineGradient); stroke-width:1.4; stroke-dasharray:4 3; opacity:0;}
+
+  .map-legend{
+    position:absolute; bottom:10px; right:12px; display:flex; gap:14px;
+    font-size:10px; color:var(--text-dim); background:rgba(6,9,13,0.55);
+    padding:5px 10px; border-radius:6px; border:1px solid var(--line-soft);
+  }
+  .map-legend span{display:flex;align-items:center;gap:5px;}
+  .map-legend i{width:7px;height:7px;border-radius:50%;display:inline-block;}
+
+  .sensor-target{position:absolute; top:12px; left:14px; font-size:10.5px; color:var(--text-dim);}
+  .sensor-target b{color:var(--cyan); font-weight:600;}
+
+  .feed-table{width:100%; border-collapse:collapse; font-size:11px;}
+  .feed-table th{
+    text-align:left; font-weight:600; color:var(--text-dim);
+    letter-spacing:0.08em; font-size:9.5px; text-transform:uppercase;
+    padding:5px 8px; border-bottom:1px solid var(--line);
+  }
+  .feed-table td{
+    padding:6px 8px; border-bottom:1px solid var(--line-soft);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px;
+  }
+  .feed-table tr.new-row{animation:row-in 0.5s ease;}
+  @keyframes row-in{from{background:rgba(63,214,200,0.12); opacity:0;} to{background:transparent; opacity:1;}}
+  .flag{display:inline-block; font-size:10px; color:var(--text-dim); margin-right:5px;}
+  .status-pill{font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px;}
+  .score-high{color:var(--red); background:rgba(255,85,102,0.12);}
+  .score-mid{color:var(--amber); background:rgba(255,180,84,0.12);}
+  .feed-scroll{max-height:170px; overflow:hidden;}
+
+  .country-row{display:grid; grid-template-columns:28px 1fr auto; align-items:center; gap:8px; margin-bottom:9px; font-size:11.5px;}
+  .country-row .code{font-size:9.5px; color:var(--text-dim); font-weight:600;}
+  .country-row .bar-wrap{background:var(--line-soft); height:5px; border-radius:3px; overflow:hidden;}
+  .country-row .bar{height:100%; border-radius:3px; background:linear-gradient(90deg, var(--cyan), var(--blue)); transition:width 0.6s ease;}
+  .country-row .pct{color:var(--text-dim); font-size:10px; min-width:62px; text-align:right;}
+  .country-row .name{color:var(--text);}
+
+  .donut-block{display:flex; align-items:center; gap:18px;}
+  .donut-block svg{flex-shrink:0;}
+  .donut-center-val{font-size:20px; font-weight:700; font-family:'Space Grotesk',sans-serif; fill:var(--text);}
+  .donut-center-label{font-size:8.5px; fill:var(--text-dim); letter-spacing:0.1em;}
+  .status-legend{display:flex; flex-direction:column; gap:7px; flex:1;}
+  .status-legend-row{display:flex; align-items:center; gap:8px; font-size:11px;}
+  .status-legend-row .swatch{width:9px;height:9px;border-radius:2px;flex-shrink:0;}
+  .status-legend-row .code{font-weight:700; width:46px;}
+  .status-legend-row .count{margin-left:auto; color:var(--text-dim);}
+
+  .info-banner{
+    font-size:10.5px; color:var(--text-dim); background:var(--panel);
+    border:1px solid var(--line); border-radius:8px; padding:9px 12px; margin-bottom:14px;
+    display:flex; gap:8px; align-items:flex-start;
+  }
+  .info-banner b{color:var(--text);}
+  .info-banner.warn{border-color:rgba(255,180,84,0.35); color:#e0c190;}
+  .info-banner.warn b{color:var(--amber);}
+
+  footer{margin-top:14px; text-align:center; font-size:10px; color:var(--text-dim); letter-spacing:0.06em;}
+  footer b{color:var(--text);}
+
+  ::-webkit-scrollbar{width:6px; height:6px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--line); border-radius:3px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">S</div>
+    <div class="brand-text">
+      <h1>SENTINEL</h1>
+      <span>THREAT DISTRIBUTION CONSOLE</span>
+    </div>
+  </div>
+
+  <div class="stat-strip">
+    <div class="stat-chip events">
+      <div class="label">IP Dilaporkan</div>
+      <div class="val" id="statEvents">0</div>
+    </div>
+    <div class="stat-chip client">
+      <div class="label">Skor 90-99</div>
+      <div class="val" id="statClient">0</div>
+    </div>
+    <div class="stat-chip server">
+      <div class="label">Skor 100</div>
+      <div class="val" id="statServer">0</div>
+    </div>
+    <div class="stat-chip unique">
+      <div class="label">Negara</div>
+      <div class="val" id="statUnique">0</div>
+    </div>
+    <div class="mode-pill" id="modePill">
+      <span class="dot"></span>
+      <span id="modeLabel">MEMUAT...</span>
+    </div>
+  </div>
+</div>
+
+<div class="info-banner" id="infoBanner">
+  Memuat data dari AbuseIPDB...
+</div>
+
+<div class="grid">
+  <div style="display:flex; flex-direction:column; gap:14px;">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="label">Peta Sebaran IP Berisiko</div>
+        <div class="sub" id="countrySourceCount">— negara</div>
+      </div>
+      <div class="map-wrap">
+        <div class="sensor-target">Sumber data: <b>AbuseIPDB Blacklist</b></div>
+        <svg id="worldmap" viewBox="0 0 1000 460" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="map-legend">
+          <span><i style="background:var(--red)"></i> IP berisiko tinggi</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="label">IP Terbaru di Blacklist</div>
+        <div class="sub" id="lastUpdated">Live feed</div>
+      </div>
+      <div class="feed-scroll">
+        <table class="feed-table">
+          <thead>
+            <tr>
+              <th style="width:18%">Negara</th>
+              <th style="width:28%">IP</th>
+              <th style="width:18%">Skor Abuse</th>
+              <th>Terakhir Dilaporkan</th>
+            </tr>
+          </thead>
+          <tbody id="feedBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex; flex-direction:column; gap:14px;">
+    <div class="panel">
+      <div class="panel-head"><div class="label">Negara Asal Terbanyak</div></div>
+      <div id="countryList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><div class="label">Distribusi Skor Abuse</div></div>
+      <div class="donut-block">
+        <svg id="donutChart" width="110" height="110" viewBox="0 0 110 110"></svg>
+        <div class="status-legend" id="statusLegend"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Sumber data: <b id="footerMode">AbuseIPDB Blacklist API</b> — daftar IP berisiko tinggi yang dilaporkan komunitas global. Cache diperbarui maksimal tiap beberapa jam untuk menjaga kuota API.
+</footer>
+
+<script>
+/* =====================================================================
+   SENTINEL — Threat Distribution Console (v2: real data via AbuseIPDB)
+   ---------------------------------------------------------------------
+   Dashboard ini memanggil /api/threats (serverless function di Vercel),
+   BUKAN AbuseIPDB secara langsung -- supaya API key tidak terekspos di
+   browser. Lihat file api/threats.js untuk detail.
+
+   Jika /api/threats belum tersedia (misal dibuka langsung sebagai file
+   lokal tanpa deploy ke Vercel, atau API key belum diset), dashboard
+   otomatis fallback ke MODE SIMULASI agar tetap bisa ditampilkan/diuji.
+   ===================================================================== */
+
+const svgNS = 'http://www.w3.org/2000/svg';
+const VB_W = 1000, VB_H = 460;
+
+const CONTINENT_PATHS = [
+  "M120,90 L220,60 L260,90 L270,140 L230,190 L190,230 L150,210 L110,170 L90,130 Z",
+  "M210,250 L250,240 L270,300 L250,380 L220,400 L200,350 L195,280 Z",
+  "M470,70 L540,55 L570,80 L555,120 L500,130 L470,110 Z",
+  "M470,140 L540,135 L560,200 L540,300 L500,320 L470,260 L460,190 Z",
+  "M580,40 L760,50 L820,100 L800,170 L700,200 L620,180 L570,130 L560,80 Z",
+  "M760,300 L840,295 L850,340 L800,360 L760,340 Z",
+];
+
+function project(lon, lat){
+  const x = (lon + 180) * (VB_W/360);
+  const y = (90 - lat) * (VB_H/180) - 20;
+  return [x, y];
+}
+
+const mapEl = document.getElementById('worldmap');
+
+function buildMap(){
+  mapEl.innerHTML = '';
+  mapEl.setAttribute('viewBox', `0 0 ${VB_W} ${VB_H}`);
+
+  const defs = document.createElementNS(svgNS,'defs');
+  defs.innerHTML = `
+    <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff5566" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#ffb454" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#3fd6c8" stop-opacity="0.9"/>
+    </linearGradient>`;
+  mapEl.appendChild(defs);
+
+  CONTINENT_PATHS.forEach(d=>{
+    const path = document.createElementNS(svgNS,'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class','land');
+    mapEl.appendChild(path);
+  });
+
+  for(let i=0;i<=8;i++){
+    const x = (VB_W/8)*i;
+    const l = document.createElementNS(svgNS,'line');
+    l.setAttribute('x1',x); l.setAttribute('x2',x);
+    l.setAttribute('y1',0); l.setAttribute('y2',VB_H);
+    l.setAttribute('stroke','#101a23'); l.setAttribute('stroke-width','0.5');
+    mapEl.appendChild(l);
+  }
+}
+
+function plotPoint(lon, lat, r=3){
+  const [x,y] = project(lon, lat);
+  const dot = document.createElementNS(svgNS,'circle');
+  dot.setAttribute('cx',x); dot.setAttribute('cy',y);
+  dot.setAttribute('r', r);
+  dot.setAttribute('class','source-pt');
+  dot.setAttribute('opacity','0.75');
+  mapEl.appendChild(dot);
+}
+
+function fmtNum(n){ return n.toLocaleString('id-ID'); }
+
+function fmtRelativeTime(iso){
+  if(!iso) return '—';
+  const d = new Date(iso);
+  const diffMs = Date.now() - d.getTime();
+  const mins = Math.floor(diffMs/60000);
+  if(mins < 60) return `${mins} menit lalu`;
+  const hours = Math.floor(mins/60);
+  if(hours < 24) return `${hours} jam lalu`;
+  const days = Math.floor(hours/24);
+  return `${days} hari lalu`;
+}
+
+const STATUS_LABELS = {
+  high: { label:'Skor 100', cls:'score-high', color:'#ff5566' },
+  mid:  { label:'Skor 90-99', cls:'score-mid', color:'#ffb454' },
+};
+
+function scoreClass(score){
+  return score >= 100 ? STATUS_LABELS.high : STATUS_LABELS.mid;
+}
+
+function renderDashboard(events){
+  // Stats
+  const total = events.length;
+  const high = events.filter(e=>e.abuseScore>=100).length;
+  const mid = events.filter(e=>e.abuseScore<100).length;
+  const countries = new Set(events.map(e=>e.countryCode)).size;
+
+  document.getElementById('statEvents').textContent = fmtNum(total);
+  document.getElementById('statClient').textContent = fmtNum(mid);
+  document.getElementById('statServer').textContent = fmtNum(high);
+  document.getElementById('statUnique').textContent = fmtNum(countries);
+  document.getElementById('countrySourceCount').textContent = `${countries} negara`;
+
+  // Map
+  buildMap();
+  events.forEach(e=> plotPoint(e.lon, e.lat, 2 + Math.random()*2));
+
+  // Country breakdown
+  const byCountry = {};
+  events.forEach(e=>{
+    const key = e.countryCode;
+    if(!byCountry[key]) byCountry[key] = { name: e.countryName, count: 0 };
+    byCountry[key].count++;
+  });
+  const sortedCountries = Object.entries(byCountry)
+    .sort((a,b)=> b[1].count - a[1].count)
+    .slice(0,6);
+
+  const countryListEl = document.getElementById('countryList');
+  countryListEl.innerHTML = sortedCountries.map(([code, info])=>{
+    const pct = ((info.count/total)*100).toFixed(0);
+    return `
+      <div class="country-row">
+        <span class="code">${code}</span>
+        <div>
+          <div class="name" style="margin-bottom:3px;">${info.name}</div>
+          <div class="bar-wrap"><div class="bar" style="width:${pct}%"></div></div>
+        </div>
+        <span class="pct">${pct}% · ${fmtNum(info.count)}</span>
+      </div>`;
+  }).join('');
+
+  // Donut: skor 100 vs 90-99
+  const svg = document.getElementById('donutChart');
+  const r = 42, cx=55, cy=55, circumference = 2*Math.PI*r;
+  const highFrac = total ? high/total : 0;
+  const highLen = highFrac*circumference;
+
+  svg.innerHTML = `
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ffb454" stroke-width="11"
+      stroke-dasharray="${circumference} 0" transform="rotate(-90 ${cx} ${cy})"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ff5566" stroke-width="11"
+      stroke-dasharray="${highLen} ${circumference-highLen}" transform="rotate(-90 ${cx} ${cy})"/>
+    <text x="${cx}" y="${cy-4}" text-anchor="middle" class="donut-center-val">${fmtNum(total)}</text>
+    <text x="${cx}" y="${cy+11}" text-anchor="middle" class="donut-center-label">IP</text>
+  `;
+
+  document.getElementById('statusLegend').innerHTML = `
+    <div class="status-legend-row">
+      <span class="swatch" style="background:#ff5566"></span>
+      <span class="code">100</span>
+      <span class="count">${fmtNum(high)}</span>
+    </div>
+    <div class="status-legend-row">
+      <span class="swatch" style="background:#ffb454"></span>
+      <span class="code">90-99</span>
+      <span class="count">${fmtNum(mid)}</span>
+    </div>
+  `;
+
+  // Feed table (urut by lastReportedAt terbaru)
+  const sortedFeed = [...events].sort((a,b)=> new Date(b.lastReportedAt) - new Date(a.lastReportedAt)).slice(0,30);
+  document.getElementById('feedBody').innerHTML = sortedFeed.slice(0,12).map((e,i)=>{
+    const sc = scoreClass(e.abuseScore);
+    return `
+      <tr class="${i===0?'new-row':''}">
+        <td><span class="flag">${e.countryCode}</span>${e.countryName}</td>
+        <td>${e.ip}</td>
+        <td><span class="status-pill ${sc.cls}">${e.abuseScore}</span></td>
+        <td>${fmtRelativeTime(e.lastReportedAt)}</td>
+      </tr>`;
+  }).join('');
+}
+
+function setMode(mode, text){
+  const pill = document.getElementById('modePill');
+  pill.className = 'mode-pill ' + mode;
+  document.getElementById('modeLabel').textContent = text;
+}
+
+function setBanner(message, isWarning){
+  const el = document.getElementById('infoBanner');
+  el.className = 'info-banner' + (isWarning ? ' warn' : '');
+  el.innerHTML = message;
+}
+
+// ---------------------------------------------------------------------
+// SIMULATION FALLBACK (dipakai jika /api/threats tidak tersedia)
+// ---------------------------------------------------------------------
+const SIM_COUNTRIES = [
+  {code:'SG', name:'Singapore', lon:103.8, lat:1.35},
+  {code:'US', name:'United States', lon:-95, lat:38},
+  {code:'CN', name:'China', lon:104, lat:35},
+  {code:'RU', name:'Russia', lon:60, lat:60},
+  {code:'DE', name:'Germany', lon:10.4, lat:51.2},
+  {code:'BR', name:'Brazil', lon:-51, lat:-10},
+  {code:'IN', name:'India', lon:79, lat:22},
+  {code:'VN', name:'Vietnam', lon:108, lat:16},
+];
+function generateSimEvents(n=80){
+  const arr = [];
+  for(let i=0;i<n;i++){
+    const c = SIM_COUNTRIES[Math.floor(Math.random()*SIM_COUNTRIES.length)];
+    arr.push({
+      countryCode:c.code, countryName:c.name, lon:c.lon, lat:c.lat,
+      ip:`${Math.floor(Math.random()*223)+1}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*254)+1}`,
+      abuseScore: Math.random()<0.7 ? 100 : 90+Math.floor(Math.random()*10),
+      lastReportedAt: new Date(Date.now()-Math.random()*86400000).toISOString(),
+    });
+  }
+  return arr;
+}
+
+// ---------------------------------------------------------------------
+// MAIN: coba ambil data real, fallback ke simulasi jika gagal
+// ---------------------------------------------------------------------
+async function loadData(){
+  try{
+    const res = await fetch('/api/threats');
+    if(!res.ok){
+      throw new Error('API merespons status ' + res.status);
+    }
+    const json = await res.json();
+    if(json.error){
+      throw new Error(json.error);
+    }
+    renderDashboard(json.events);
+    setMode('live', 'DATA NYATA');
+    document.getElementById('footerMode').textContent = 'AbuseIPDB Blacklist API';
+    document.getElementById('lastUpdated').textContent = `Cache: ${new Date(json.cachedAt).toLocaleString('id-ID')}`;
+    setBanner(`Menampilkan <b>${json.events.length} IP</b> berisiko tinggi dari AbuseIPDB (data nyata, sumber: pelaporan komunitas global). Cache diperbarui otomatis berkala untuk menjaga kuota API gratis.`);
+  } catch(err){
+    const sim = generateSimEvents(80);
+    renderDashboard(sim);
+    setMode('sim', 'MODE SIMULASI');
+    document.getElementById('footerMode').textContent = 'Simulasi (fallback)';
+    document.getElementById('lastUpdated').textContent = 'Mode simulasi';
+    setBanner(`<b>Data nyata belum tersedia</b> (${err.message}). Menampilkan data simulasi sebagai gantinya. Pastikan file ini dideploy ke Vercel dengan folder <b>api/</b> dan Environment Variable <b>ABUSEIPDB_API_KEY</b> sudah diset.`, true);
+  }
+}
+
+buildMap();
+loadData();
+setInterval(loadData, 5 * 60 * 1000); // re-check tiap 5 menit (akan kena cache server, aman)
+</script>
+</body>
+</html>

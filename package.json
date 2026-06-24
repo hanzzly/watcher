@@ -1,0 +1,9 @@
+{
+  "name": "sentinel-threat-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dashboard threat distribution console dengan data real dari AbuseIPDB, dijalankan via Vercel Serverless Function.",
+  "engines": {
+    "node": ">=18"
+  }
+}
